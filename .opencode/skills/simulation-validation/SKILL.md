@@ -1,0 +1,251 @@
+---
+name: Simulation Validation
+description: Check continuous-variable geostatistical realizations before use: data reproduction, visual artifacts, cross-validation in estimation and probabilistic mode, histogram and variogram reproduction, swath plots, ensemble mean versus kriging, reconciliation, and correction methods.
+---
+
+# Simulation Validation
+
+Simulation is not robust. Realizations must be checked carefully before they are used for resource or uncertainty assessment. Problems commonly come from:
+
+- departures from strict stationarity, including gradational changes and overlapping geological controls;
+- implementation decisions such as search, variogram, grid and conditioning;
+- inconsistencies between the conditioning data and the implicit multivariate distribution of the method.
+
+Knowing how the algorithm works does not remove the need to check the output. A simulation is not complete until a minimum set of acceptance criteria is met (Leuangthong, McLennan and Deutsch, 2004).
+
+## Minimum acceptance checklist
+
+1. Data are reproduced and the realizations have no visual artefacts.
+2. Cross-validation of the conditional mean is reasonable, and the distributions of uncertainty are accurate and as precise as possible.
+3. Histogram and variogram are reasonably reproduced within their uncertainty.
+4. Swath plots in the principal directions show that gradational trends are reproduced.
+5. The average of many realizations matches a kriged model built with a reasonable, not artificially restricted, search.
+6. Resources from the realizations reconcile with production and the differences from legacy models are understood.
+
+## Data reproduction and visualization
+
+### Visual inspection
+
+Visual inspection is not definitive, but it is still necessary. Large-scale geological features appear small on a screen, block colouring is distracting, and 3-D variations are hard to judge. Careful inspection can still reveal:
+
+- numerical artefacts and edge effects;
+- high grades in known low-grade areas (and vice versa);
+- unrealistic continuity or unrealistic randomness;
+- discontinuities at domain boundaries or grid edges.
+
+Use a consistent, modern colour scheme across realizations and comparisons. Avoid legacy rainbow defaults. The pattern of variability away from the drillholes should look like the pattern of variability at the drillholes.
+
+### Data reproduction
+
+Gridded simulation assigns simulated values to nodes, so a data value may not be reproduced exactly if two data are closer to the same node. This is a grid-resolution issue, not necessarily a model error.
+
+Extract the simulated values at the data locations and plot them against the data values. Look for:
+
+- systematic offsets or a slope different from one;
+- data that are not honoured at all;
+- a few large mismatches caused by close data competing for one node.
+
+A small number of mismatches may be acceptable; a systematic failure is not.
+
+## Cross-validation
+
+Cross-validation does not directly check a realization, but it tests many of the simulation parameters. Leave-one-hole-out cross-validation is practical in most cases; k-fold validation is more complete but harder to implement, and interpretive steps such as variogram modelling tend to be unchanged.
+
+Check two modes:
+
+### Estimation mode
+
+- The mean of the estimates should be similar to the mean of the true values.
+- The mean squared error should be low.
+- The slope of regression of true on estimated should be close to one.
+- Points that are significantly over- or under-estimated should be investigated.
+
+### Probabilistic mode
+
+- An accuracy plot (predicted probability versus observed proportion) should lie close to the 45° line.
+- The average variance is a measure of precision: lower average variance means sharper, more precise distributions.
+- With few drillholes, some departure from the 45° line is acceptable; with many, it is not.
+
+Cross-validation is a check of the parameters and the uncertainty model, not a substitute for checking the realizations themselves.
+
+## Reproduction of statistical parameters
+
+The realizations should reproduce:
+
+- the declustered histogram and mean;
+- the variogram, including anisotropy and nugget;
+- correlations to secondary variables;
+- correlations between simulated variables in multivariate work;
+- categorical proportions, if categories are simulated.
+
+Plot many realization histograms and several realization variograms against the input model and the experimental points.
+
+Notes:
+
+- Declustering may need to be adjusted to reproduce the mean closely.
+- The variograms of the realizations are often closer to the experimental points than the fitted model, because conditioning pulls them toward the data.
+- Parameter uncertainty should be checked at every step. The final histogram and variogram should be compared with the base-case reference results.
+- The simulation updates input parameter uncertainty by conditioning to data and clipping to domain boundaries.
+
+## Swath plots
+
+Swath plots check gradational trends and data reproduction in the principal directions.
+
+- Define the three principal directions by azimuth and dip.
+- Swaths are slabs perpendicular to each direction, with a distance tolerance.
+- Compare the average of the data in each swath with the average of the realizations.
+
+Look for systematic departures: a persistent offset, a trend that the realizations miss, or local swings that are not supported by the data. Departures in sparsely sampled regions may be unavoidable; compare with kriging to see whether the kriging has the same behaviour.
+
+## Ensemble average versus kriging
+
+The average over many realizations at each location should match a kriged (or cokriged) estimate at the same location using reasonable parameters.
+
+Checks:
+
+- visualize the kriged model and the ensemble average side by side;
+- cross-plot the ensemble average against the kriged model;
+- the correlation should be greater than about 0.97;
+- the difference in the means should be small — less than about 1% is preferred; 1.5% is marginal and needs an explanation.
+
+Use a kriging search that is large enough to be conditionally unbiased, not artificially restricted. A difference may be explained by declustering; if not, reconsider the declustering or the simulation parameters.
+
+## Other checks
+
+- Compare with previous or legacy models and explain the differences.
+- Reconcile with production sampling and process measurements where available.
+- Separate the effects of new data and new parameters: run the new parameters on the old data, then the old parameters on the new data.
+- Check that the realizations provide a reasonable model of uncertainty for the intended decisions.
+
+## Correction
+
+Fix errors and mistakes first. Modern simulation software is unlikely to be wrong, but parameters can be set or entered incorrectly, data can be wrong, and domains can be inconsistent.
+
+### Diagnostic runs
+
+When tracking down a problem:
+
+1. **Run unconditional realizations.** The data cannot interfere with the result.
+2. **Run with a pure nugget variogram.** The variogram cannot interfere with the result.
+3. **Run the full grid without clipping to domain boundaries.** This removes issues caused by non-stationarity and clipping.
+
+These runs isolate whether the problem is in the data, the variogram, the domains or the simulation parameters.
+
+### Ratio correction to kriging
+
+If the realizations are globally acceptable but locally biased — for example, they do not follow the local data closely enough — correct each location so that the ensemble mean matches kriging:
+
+```
+ẑ(u;l) = z(u;l) · z_OK(u) / [ (1/L) Σ_k z(u;k) ]
+```
+
+where `z_OK` is an ordinary kriged estimate with a reasonable search (often 20–50 data), and `L` is the number of realizations.
+
+Properties:
+
+- requires a nonzero ensemble mean;
+- does not introduce negative values if the original values and the kriged estimate are nonnegative;
+- multiplies the local variance by the square of the correction factor;
+- artefacts in the kriging (from a restricted search) will appear in the realizations, and the uncertainty will be influenced by the correction.
+
+### Quantile-to-quantile correction
+
+To force the realizations to match a representative distribution:
+
+```
+ẑ1(u;l) = F_rep⁻¹( F_L( z(u;l) ) )
+```
+
+where `F_rep` is the representative distribution and `F_L` is the distribution of the realizations.
+
+The problem is that this can change the data values. A progressive correction avoids that.
+
+### Progressive quantile correction
+
+Apply the quantile correction gradually, with no change where the kriging variance is zero and a larger change far from the data:
+
+```
+ẑ(u;l) = z(u;l) + [ ẑ1(u;l) − z(u;l) ] · σ_OK²(u) / σ_max²
+```
+
+where `σ_OK²` is the ordinary kriging variance and `σ_max²` is the variogram sill.
+
+The progressive correction may need to be applied several times to achieve histogram reproduction. One reasonable approach is to fix the distribution of all realizations together while allowing each realization to fluctuate.
+
+### When to correct
+
+Corrections should be considered only when there are significant problems, for example:
+
+- a global difference of about 3% or more in mean grade;
+- local changes that are clearly evident on swath plots;
+- a systematic failure to reproduce the histogram or variogram.
+
+Corrections must be documented, the corrected realizations must be checked again, and the effect on uncertainty must be understood. Do not use correction to hide a modelling error.
+
+## Workflow
+
+1. **Check data reproduction** and inspect the realizations visually.
+2. **Cross-validate** the simulation parameters in estimation and probabilistic mode.
+3. **Compare histograms and variograms** of many realizations with the input model and experimental data.
+4. **Produce swath plots** in the principal directions.
+5. **Compare the ensemble average with kriging**; compute the correlation and mean difference.
+6. **Reconcile** with production and compare with legacy models.
+7. **Investigate** any failure with unconditional, pure-nugget and unclipped diagnostic runs.
+8. **Correct only if necessary**, using a documented method; then re-run the checks.
+9. **Document** the checks, corrections and remaining uncertainty.
+
+## QC checklist
+
+- [ ] Realizations reproduce the data at data locations, allowing for grid resolution.
+- [ ] Visual inspection shows no artefacts, edge effects or implausible continuity.
+- [ ] Cross-validation in estimation mode shows low bias and a slope near one.
+- [ ] Accuracy plots lie close to the 45° line; average variance is acceptable.
+- [ ] Declustered histogram and mean are reproduced.
+- [ ] Variogram and anisotropy are reproduced within ergodic fluctuations.
+- [ ] Correlations to secondary variables or other simulated variables are reproduced.
+- [ ] Swath plots in three principal directions show no unexplained bias.
+- [ ] Ensemble mean matches kriging with correlation >0.97 and mean difference <1–1.5%.
+- [ ] Resources reconcile with production; legacy differences are explained.
+- [ ] Any correction is documented, justified and re-checked.
+- [ ] Uncertainty after correction is still meaningful.
+
+## Red flags and stop conditions
+
+Do not accept the realizations when:
+
+- data are systematically not reproduced;
+- visual artefacts or edge effects are obvious;
+- cross-validation shows strong conditional bias or poor uncertainty;
+- histograms or variograms are materially wrong;
+- swath plots show persistent unexplained trends;
+- the ensemble mean differs from a reasonable kriging by more than about 1.5% without explanation;
+- resources do not reconcile and the difference is unexplained;
+- corrections are being used to mask a data, domain or parameter error;
+- only one realization is inspected;
+- the simulation has not been checked at all.
+
+## Reporting
+
+Record:
+
+- domains, variables, support and grid;
+- simulation method and parameters;
+- data reproduction statistics;
+- cross-validation results in estimation and probabilistic mode;
+- histogram and variogram reproduction;
+- swath plots and interpretation;
+- ensemble-average versus kriging comparison;
+- reconciliation and legacy-model comparison;
+- any corrections applied, with justification and re-check results;
+- remaining uncertainty and limitations;
+- software, date and author.
+
+## Related skills
+
+The realizations being checked come from **Conditional Simulation**. The kriging comparison uses **Kriging**; the transform and variogram are covered by **Gaussian Transformation** and **Variography**; domains and declustering by **Stationarity** and **Declustering**. Categorical realizations are checked in **Truncated Gaussian Simulation**. SIS realizations are covered by **Sequential Indicator Simulation**.
+
+## Reference
+
+Deutsch, C.V. (2017). Checking Continuous Variable Realizations – Mining. In J.L. Deutsch (Ed.), *Geostatistics Lessons*. https://geostatisticslessons.com/lessons/checkingmin
+
+The lesson is an educational resource. The minimum acceptance criteria are from Leuangthong, O., McLennan, J.A. and Deutsch, C.V. (2004). Minimum acceptance criteria for geostatistical realizations. *Natural Resources Research*, 13(3), 131–141.
