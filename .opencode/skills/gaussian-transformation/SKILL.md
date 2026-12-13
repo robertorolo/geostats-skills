@@ -1,6 +1,6 @@
 ---
 name: Gaussian Transformation
-description: Transform earth science variables to a Gaussian distribution for geostatistics; build representative declustered source distributions, despike ties and detection limits, apply quantile-to-quantile normal scores, extrapolate tails, back-transform results and validate the workflow.
+description: Transform earth science variables to a Gaussian distribution for geostatistics; build source distributions with mandatory declustering weights, despike ties and detection limits, apply quantile-to-quantile normal scores, extrapolate tails, back-transform results and validate the workflow.
 ---
 
 # Gaussian (Normal Score) Transformation
@@ -53,9 +53,13 @@ The GSLIB program `nscore` implements this. Other software uses the same princip
 
 The transform is only as good as `F_Z`. Build a representative distribution **for each variable within each stationary domain**. If a trend was removed, the distribution is the distribution of the residuals.
 
+**Declustering weights are mandatory in the transformation.** The source distribution must be weighted by the spatial representativity of each datum. An unweighted transform is not an acceptable default: it biases every quantile, the normal scores, the variogram, the estimate or simulation, and the back-transformed resources.
+
+Compute the weights per variable and per domain from the sample locations, before despiking and transformation. Do not weight the transformed values or derive weights from the Gaussian scores.
+
 Requirements:
 
-- **Use declustering weights.** Clustered sampling over-represents some areas. The source distribution is normally a non-parametric list of sorted values with normalized declustering weights. See **Declustering**.
+- **Declustering weights are mandatory.** Clustered sampling over-represents some areas. The source distribution is a non-parametric list of sorted values with normalized declustering weights. Omitting the weights biases the transformation and every downstream result. Equal weights are acceptable only when sampling is demonstrated to be uniform; record the check that justified them. See **Declustering**.
 - **Carry the weights through the sort.** The weights, not the raw counts, define the cumulative probabilities.
 - **Do not pool across domains.** Different populations produce a mixed, artificial CDF and a distorted transform.
 - **Do not use the raw histogram blindly.** Bias, missing ranges, truncation at detection limits and spikes all propagate.
@@ -151,7 +155,7 @@ For truncated and pluriGaussian methods, the transform applies to latent Gaussia
 ## Workflow
 
 1. **Define the stationary domain and the support.** Transform per variable and per domain; do not mix populations or supports.
-2. **Build the representative distribution.** Sort the data, attach normalized declustering weights, and compute cumulative probabilities with the midpoint convention.
+2. **Build the representative distribution.** Sort the data, attach **mandatory normalized declustering weights**, and compute cumulative probabilities with the midpoint convention.
 3. **Remove or model trends first** if the domain is non-stationary; transform the residuals and retain the trend for later addition.
 4. **Despike.** Identify detection limits, zeros and repeated values; choose and record a despiking method; isolate distinct spike populations where possible.
 5. **Apply the transform** `y = G⁻¹(p)`. Check that the mapping is monotonic and covers every datum.
@@ -164,7 +168,7 @@ For truncated and pluriGaussian methods, the transform applies to latent Gaussia
 ## QC checklist
 
 - [ ] The transform is applied per variable and per stationary domain.
-- [ ] The source distribution uses declustering weights.
+- [ ] **Declustering weights are mandatory and were used**; equal weights are documented as justified by uniform sampling.
 - [ ] Cumulative probabilities use the midpoint convention and normalized weights.
 - [ ] Trends were removed or modelled before transforming.
 - [ ] Spikes and detection limits were identified and despiked with a recorded method.
@@ -183,6 +187,8 @@ For truncated and pluriGaussian methods, the transform applies to latent Gaussia
 Revisit the transform when:
 
 - the raw (non-declustered) histogram was used;
+- declustering weights were omitted, or raw counts were used instead of weights;
+- equal weights were assumed without checking that sampling is uniform;
 - data from different domains or populations were pooled;
 - a large spike or detection-limit population was transformed without despiking;
 - despiking introduced obvious artificial continuity or variability;
@@ -200,7 +206,7 @@ Revisit the transform when:
 Record:
 
 - domain, variable and support;
-- source distribution, declustering method and weights;
+- source distribution and **mandatory declustering method and weights** (or the documented justification for equal weights);
 - trend treatment;
 - despiking method and parameters, including detection-limit handling;
 - plotting-position or cumulative-probability convention;
