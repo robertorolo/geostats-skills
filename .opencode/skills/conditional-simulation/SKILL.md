@@ -129,7 +129,7 @@ For recoverable reserves, simulate at fine support, validate there, then average
 - **Search neighbourhood:** local search with a limited number of data. Too few conditioning data weaken variogram reproduction; too many increase runtime and may over-smooth.
 - **Multiple-grid search:** searching progressively finer grids can improve variogram reproduction at short lags; check the result.
 - **Markov screening:** SGS conditions on a limited neighbourhood and assumes the screened data carry no additional information. This is an approximation; variogram reproduction is not guaranteed at all lags.
-- **Number of realizations:** depends on the objective. 100 is common; check that the statistics of interest (mean, variance, quantiles, grade–tonnage) have converged.
+- **Number of realizations:** aim for 100. If runtime or storage is prohibitive, 50, 30 or 20 can be used; check convergence of the statistics that drive the decision, because fewer realizations increase Monte Carlo noise in the tails and quantiles. Plot every realization that is generated.
 - **Random path:** a new path for each realization avoids systematic artefacts.
 
 ### Unconditional SGS
@@ -298,7 +298,7 @@ Check:
 4. **Model the variogram** (univariate) or the LMC (multivariate) in Gaussian space, at simulation support.
 5. **Choose the algorithm:** SGS for general conditional work; TBS for large unconditional grids or as the unconditional engine for conditioning; other methods when justified.
 6. **Set the grid, search, number of conditioning data and random path.** Use an integer number of nodes per SMU.
-7. **Generate realizations**; use different seeds/paths.
+7. **Generate realizations**; aim for 100, or a documented reduction to 50/30/20; use different seeds/paths.
 8. **Condition** (built into SGS; kriging residual method for TBS).
 9. **Back-transform** each realization with documented tails.
 10. **Upscale** each realization to SMU support by volume- or mass-weighted averaging in original units.

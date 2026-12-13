@@ -1,6 +1,6 @@
 ---
 name: Simulation Validation
-description: Check continuous-variable geostatistical realizations before use: data reproduction, visual artifacts, cross-validation in estimation and probabilistic mode, histogram and variogram reproduction, swath plots, ensemble mean versus kriging, upscaling and block-support validation, reconciliation, and correction methods.
+description: Check continuous-variable geostatistical realizations before use: data reproduction, visual artifacts, cross-validation in estimation and probabilistic mode, cumulative histogram and variogram reproduction for every realization, swath plots, ensemble mean versus kriging, upscaling and block-support validation, reconciliation, and correction methods.
 ---
 
 # Simulation Validation
@@ -17,7 +17,7 @@ Knowing how the algorithm works does not remove the need to check the output. A 
 
 1. Data are reproduced and the realizations have no visual artefacts.
 2. Cross-validation of the conditional mean is reasonable, and the distributions of uncertainty are accurate and as precise as possible.
-3. Histogram and variogram are reasonably reproduced within their uncertainty.
+3. Histogram and variogram are reasonably reproduced for every realization within their uncertainty.
 4. Swath plots in the principal directions show that gradational trends are reproduced.
 5. The average of many realizations matches a kriged model built with a reasonable, not artificially restricted, search.
 6. Resources from the realizations reconcile with production and the differences from legacy models are understood.
@@ -79,9 +79,47 @@ The realizations should reproduce:
 - correlations between simulated variables in multivariate work;
 - categorical proportions, if categories are simulated.
 
-Plot many realization histograms and several realization variograms against the input model and the experimental points.
+The checks below apply to every realization, not only the ensemble average. Plots are the primary evidence; summary statistics alone can hide one bad realization.
 
-Notes:
+### Histograms: cumulative plots of every realization
+
+Plot the **cumulative histogram** (empirical CDF) of the declustered data and of **every** realization on the same axes. The cumulative form is the primary check: it makes differences in the tails, around the cut-off and in the central part of the distribution easier to see than a bar histogram.
+
+- Plot all realizations, not one representative realization, a selected subset or the ensemble average.
+- With many realizations, use small multiples, thin overlays with transparency, or a spaghetti plot with the data CDF in a bold colour.
+- Check P10, P50, P90, the cut-off region and the extreme tails, not only the mean.
+- Compare against the declustered distribution, not the raw clustered histogram.
+- A single realization that departs materially is a warning even when the ensemble average looks correct.
+- A conventional histogram can be added as a secondary plot, but it does not replace the cumulative check.
+- A running CDF as realizations accumulate is useful for convergence, but it is not a substitute for plotting each realization.
+
+### Variograms: experimental variogram of every realization
+
+Plot the experimental variogram of **every** realization, not only one realization or the ensemble average.
+
+- Show all realization variograms, the experimental variogram of the data and the fitted model on the same axes.
+- Do this for the omnidirectional variogram and for each principal direction.
+- Use the variogram at the support being validated: simulation support first, and the regularised block variogram after upscaling.
+- Check nugget, sill, range and anisotropy, not only the fit at one lag.
+- The spread of the realization variograms shows the ergodic envelope. A few curves outside it may be acceptable; a systematic departure of all curves is not.
+- With 100 realizations, overlay thin lines and keep the data and model bold; do not replace the plot with a single "typical" realization.
+
+### Number of realizations
+
+Aim for **100** realizations. This is enough to stabilise the mean, variance, quantiles and grade–tonnage curves in most studies.
+
+If runtime or storage makes 100 impractical, reduce to **50**, **30** or **20**, in that order, and document why.
+
+| Number | Typical use |
+| --- | --- |
+| 100 | Default; stable tails, quantiles and grade–tonnage |
+| 50 | Large grids or screening; check tail stability |
+| 30 | Early-stage or broad uncertainty; coarser tails |
+| 20 | Practical minimum; Monte Carlo noise is significant |
+
+Fewer than 20 is not recommended. Whatever number is generated, plot and check all of them.
+
+### Practical notes
 
 - Declustering may need to be adjusted to reproduce the mean closely.
 - The variograms of the realizations are often closer to the experimental points than the fitted model, because conditioning pulls them toward the data.
@@ -220,7 +258,7 @@ Corrections must be documented, the corrected realizations must be checked again
 
 1. **Check data reproduction** and inspect the realizations visually.
 2. **Cross-validate** the simulation parameters in estimation and probabilistic mode.
-3. **Compare histograms and variograms** of many realizations with the input model and experimental data.
+3. **Plot the cumulative histogram and the experimental variogram of every realization** against the declustered data, the fitted model and the experimental variogram of the data.
 4. **Produce swath plots** in the principal directions.
 5. **Compare the ensemble average with kriging**; compute the correlation and mean difference.
 6. **Upscale** the realizations to SMU support and repeat the checks at block support.
@@ -235,6 +273,9 @@ Corrections must be documented, the corrected realizations must be checked again
 - [ ] Visual inspection shows no artefacts, edge effects or implausible continuity.
 - [ ] Cross-validation in estimation mode shows low bias and a slope near one.
 - [ ] Accuracy plots lie close to the 45° line; average variance is acceptable.
+- [ ] Cumulative histograms of all realizations are plotted against the declustered data.
+- [ ] Experimental variograms of all realizations are plotted against the data and the model.
+- [ ] The target is 100 realizations, or a documented reduction to 50/30/20 with convergence checks.
 - [ ] Declustered histogram and mean are reproduced.
 - [ ] Variogram and anisotropy are reproduced within ergodic fluctuations.
 - [ ] Correlations to secondary variables or other simulated variables are reproduced.
@@ -255,7 +296,10 @@ Do not accept the realizations when:
 - data are systematically not reproduced;
 - visual artefacts or edge effects are obvious;
 - cross-validation shows strong conditional bias or poor uncertainty;
-- histograms or variograms are materially wrong;
+- histograms or variograms are checked for only one realization or only the ensemble average;
+- the cumulative histogram of every realization is not inspected;
+- the experimental variogram of every realization is not inspected;
+- the number of realizations is reduced without checking convergence;
 - swath plots show persistent unexplained trends;
 - the ensemble mean differs from a reasonable kriging by more than about 1.5% without explanation;
 - validation stops at simulation support and the SMU model is never checked;
@@ -275,7 +319,8 @@ Record:
 - simulation method and parameters;
 - data reproduction statistics;
 - cross-validation results in estimation and probabilistic mode;
-- histogram and variogram reproduction;
+- histogram and variogram reproduction for every realization;
+- number of realizations and the reason for any reduction;
 - swath plots and interpretation;
 - ensemble-average versus kriging comparison;
 - upscaling method, averaging weights and block-support validation;
