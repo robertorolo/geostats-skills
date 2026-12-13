@@ -159,7 +159,7 @@ Record:
 
 ## Related skills
 
-The probabilistic source may be **Uniform Conditioning** (LUC), and the workflow depends on **Kriging** for the localizing variable, **Gaussian Transformation** for Gaussian-based sources, **Variography** for the underlying continuity, and **Stationarity** for domains. **Conditional Simulation** supplies realizations for localized simulation.
+The probabilistic source may be **Uniform Conditioning** (LUC), and the workflow depends on **Kriging** for the localizing variable, **Gaussian Transformation** for Gaussian-based sources, **Variography** for the underlying continuity, and **Stationarity** for domains. **Conditional Simulation** supplies realizations; when those realizations are averaged directly to SMU support, that is the direct route and does not require a localizing variable.
 
 ## References
 

@@ -68,7 +68,7 @@ Every workflow below is an instance of these stages. Stages marked *optional* ar
 | 0. Objective and study design | Decision, scale, tolerance, reporting standard | Required |
 | 1. Data inventory and validation | Collars, surveys, assays, QC, density, recovery | Required |
 | 2. Geology and domains | Lithology, alteration, structure, weathering; hard or soft contacts | Required |
-| 3. Support | Compositing, length, edge effects, SMU | Required |
+| 3. Support | Compositing, length, edge effects; document the support ladder (data, simulation, SMU, reporting) | Required |
 | 4. Exploratory data analysis | Histograms, scatterplots, contact analysis, declustering | Required |
 | 5. Extreme grades | Capping or restriction of search | Required when outliers exist |
 | 6. Imputation | Fill missing variables for multivariate methods | Optional: only heterotopic data |
@@ -77,9 +77,9 @@ Every workflow below is an instance of these stages. Stages marked *optional* ar
 | 9. Categorical model | Estimate or simulate lithology, alteration or domains | Optional: fixed geology needs none |
 | 10. Transform | Gaussian, ratio, log-ratio, indicator | Conditional on method |
 | 11. Variography | Direct and cross variograms, LMC | Required |
-| 12. Prediction | Kriging, cokriging, SGS, cosimulation | Required |
-| 13. Back-transform | Return to original units | Required after transforms |
-| 14. Validation | Cross-validation, swaths, reproduction, reconciliation | Required |
+| 12. Prediction | Kriging, cokriging, SGS, cosimulation at simulation support | Required |
+| 13. Back-transform | Return to original units, then average realizations to SMU support | Required after transforms |
+| 14. Validation | Cross-validation, swaths, reproduction at simulation and SMU support, reconciliation | Required |
 | 15. Classification and reporting | Resource classes, audit trail | Required |
 
 ## Step applicability matrix
@@ -168,12 +168,13 @@ Use when the decision needs local or global uncertainty: risk, resource classifi
 3. **Check the transform.** The normal-score histogram should be approximately standard normal. Ties, detection limits and tails need explicit handling.
 4. **Model the variogram in Gaussian space.** Fit nested structures and validate.
 5. **Choose the algorithm.** SGS for general conditional work; TBS for large grids; both are described in *Conditional Simulation*.
-6. **Set the grid.** Simulate at the data scale, fine enough that several nodes fall within the smallest SMU or block of interest. Do not simulate at the reporting block size.
+6. **Set the grid.** Simulate at the data scale, fine enough that an integer number of nodes fills the smallest SMU or block of interest. Do not simulate at the reporting block size.
 7. **Set the search and conditioning.** Choose the number of conditioning data, sectors, multiple-grid search, and random path. Check that the variogram is reproduced.
 8. **Simulate.** Generate enough realizations (commonly 100) to stabilise the statistics of interest. Use different seeds and paths.
 9. **Back-transform.** Apply the inverse transform to each realization, with documented tail treatment.
-10. **Validate.** Check histogram and variogram reproduction, data honouring, E-type versus kriging, probability maps and grade–tonnage curves; see *Simulation Validation*.
-11. **Post-process.** Compute E-type, quantiles, probability above cut-off, grade–tonnage and risk measures. Rank realizations if a single model is needed; see *Localization*.
+10. **Upscale.** Average each realization to SMU support in original units, with volume or mass weights.
+11. **Validate.** Check histogram and variogram reproduction, data honouring, E-type versus kriging and probability maps at simulation support; then check block histogram, variance reduction, block kriging and grade–tonnage at SMU support; see *Simulation Validation*.
+12. **Post-process.** Compute E-type, quantiles, probability above cut-off, grade–tonnage and risk measures at SMU support. Rank realizations if a single model is needed; see *Localization*.
 
 **Optional steps for this workflow.** Detrending is needed only if the mean is non-stationary. Imputation is not needed for a single variable unless secondary data are used. Ratio or log-ratio transforms are needed only if the variable is compositional.
 
@@ -191,7 +192,7 @@ Use when a few correlated variables must be simulated jointly and the LMC is tra
 5. **Simulate.** Use a random path, a documented search and enough realizations.
 6. **Back-transform** each variable.
 7. **Validate.** Direct and cross variograms, correlation coefficients, histograms, data honouring, and the joint behaviour of the simulated variables.
-8. **Post-process** for the decision.
+8. **Post-process** for the decision, averaging realizations to SMU support before applying cut-offs.
 
 ## Workflow F — Probabilistic multivariate (modern decorrelation)
 
@@ -208,13 +209,15 @@ Use when there are many variables, nonlinear or complex dependence, or heterotop
    - Fit direct variograms for each factor or variable in the principal directions.
 5. **Simulate the factors independently** with SGS or TBS. Independence is valid only in the transformed space.
 6. **Back-transform** by inverting the steps in reverse order: simulation factors, decorrelation, marginal Gaussian transforms, and any ratio transform.
-7. **Validate.** Check:
+7. **Upscale.** Average each realization to SMU support in original units, with volume or mass weights.
+8. **Validate.** Check:
    - variogram reproduction of the factors against the models;
    - histograms after back-transformation against the declustered data;
    - reproduction of the correlation matrix and scatterplots;
    - data honouring;
-   - geological plausibility in sections.
-8. **Post-process** for grade–tonnage, classification, risk and planning.
+   - geological plausibility in sections;
+   - block histogram, variance reduction and grade–tonnage at SMU support.
+9. **Post-process** for grade–tonnage, classification, risk and planning, applying the cut-off at SMU support.
 
 **Practical note.** PPMT is not a substitute for a valid variogram model. The transform changes the marginal and joint distributions, not the need for spatial continuity. Also, the transform must be inverted with the same parameters used forward; archive them.
 
@@ -355,6 +358,7 @@ Neither is universally better. Use the LMC when the variables are few and the de
 - [ ] The database is validated and the geological model is documented.
 - [ ] Domains are justified and supported by contact analysis.
 - [ ] Compositing length and support match the mining method and SMU.
+- [ ] The support ladder is documented and an integer number of simulation nodes fills the SMU.
 - [ ] Declustering is used for every global statistic.
 - [ ] Extreme grades are capped or restricted with a documented rule.
 - [ ] Missing data are imputed only where the method requires it.
@@ -367,8 +371,10 @@ Neither is universally better. Use the LMC when the variables are few and the de
 - [ ] The search neighbourhood is tested, not defaulted.
 - [ ] Deterministic models are cross-validated and checked for conditional bias.
 - [ ] Probabilistic models reproduce histograms and variograms.
+- [ ] Realizations are averaged to the SMU in original units and validated again at block support.
 - [ ] Realizations honour the data and the categorical model.
 - [ ] Back-transformed results are validated in original units.
+- [ ] Cut-offs and grade–tonnage are evaluated at SMU support, not at the reporting block.
 - [ ] Resource classification uses a documented, defensible criterion.
 - [ ] Results are reconciled with production or an independent model.
 - [ ] The audit trail is complete enough for an external reviewer.
@@ -391,6 +397,9 @@ Revisit the workflow when:
 - PPMT factors are variogrammed instead of the Gaussian-transformed variables without justification;
 - the search neighbourhood is copied from a previous project;
 - deterministic estimates are reported with probabilistic language ("90% confidence");
+- simulations are validated only at point support and never at SMU support;
+- realizations are averaged in Gaussian or log-ratio units;
+- the cut-off is applied at the reporting block rather than the SMU;
 - the model is not reconciled or compared with an alternative;
 - documentation omits the choices, parameters and validation.
 

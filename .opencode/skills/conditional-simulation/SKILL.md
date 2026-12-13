@@ -1,6 +1,6 @@
 ---
 name: Conditional Simulation
-description: Generate conditional and unconditional geostatistical simulations with SGS and turning bands; transform to Gaussian units, condition realizations to data, reproduce histograms and variograms, and run univariate or multivariate simulation with the linear model of coregionalization.
+description: Generate conditional and unconditional geostatistical simulations with SGS and turning bands; transform to Gaussian units, condition realizations to data, reproduce histograms and variograms, validate at simulation support and upscale realizations to SMU support, and run univariate or multivariate simulation with the linear model of coregionalization.
 ---
 
 # Conditional and Unconditional Simulation
@@ -20,7 +20,7 @@ Conditional simulation is used for resource uncertainty, risk analysis, mine pla
 | Histogram and variance are smoothed | Histogram and variogram are reproduced |
 | No joint uncertainty | Joint uncertainty across locations |
 | Good for trends and visualisation | Good for extremes, risk and planning |
-| Exact at data locations | Exact at data locations (point support) |
+| Exact at data locations | Exact at data locations (simulation support) |
 
 A conditional simulation is not "more accurate" locally than kriging; it is a different product. Kriging minimises local error; simulation represents uncertainty and variability.
 
@@ -36,12 +36,83 @@ Most continuous simulation is Gaussian:
 
 The multivariate Gaussian is convenient because conditional distributions are Gaussian and are fully described by a conditional mean and variance. That is the basis of SGS.
 
+## Support: simulate fine, validate fine, then upscale
+
+Simulation is usually run at a fine support and then averaged to the SMU. The two supports answer different questions:
+
+- **Simulation support** — does the realization reproduce the data, histogram and variogram?
+- **SMU support** — what tonnes and grade are recoverable at the selectivity of mining?
+
+Do not skip either one. A model validated only at simulation support has not been checked for the grade–tonnage curve; a model validated only at SMU support cannot show whether the short-scale structure and data are correct.
+
+### The support ladder
+
+| Support | Example size | Role |
+| --- | --- | --- |
+| Data (composite) support | 1–2 m downhole | Conditioning data and the variogram |
+| Simulation support | 2.5 × 2.5 × 1 m node | The "point" model; fine enough for SMU discretisation |
+| SMU support | 12.5 × 12.5 × 2 m | Selective mining unit; cut-off and grade–tonnage |
+| Reporting block | model block or panel | Aggregation for reporting only |
+
+"Point support" is relative: the simulation support is usually the composite support, not a mathematical point. Simulating finer than the data is justified only when the variogram has been regularised to that finer support.
+
+### Procedure
+
+1. **Define the SMU and reporting block before the grid.** The SMU follows the mining method and equipment, not the block model size.
+2. **Choose an integer discretisation.** Select a simulation grid that fills the SMU exactly, for example 5 × 5 × 2 nodes for a 12.5 × 12.5 × 2 m SMU. Avoid resampling.
+3. **Fit the variogram at simulation support.** If the simulation support differs from the composite support, regularise the variogram.
+4. **Simulate and condition at simulation support.**
+5. **Validate at simulation support:** data honouring, histogram, variogram, E-type versus kriging, accuracy plots.
+6. **Back-transform each realization** to original units, with documented tails.
+7. **Average within each SMU in original units:**
+
+```
+z_SMU(u) = Σ_i v_i z(u_i) / Σ_i v_i
+```
+
+   For equal sub-cells this is the arithmetic mean. Use volume weighting for partial blocks at topography, contacts or property boundaries; use mass weighting if density varies.
+
+8. **Validate at SMU support:** block histogram, block variance, block E-type versus block kriging, swath plots, grade–tonnage, tonnes and metal reconciliation.
+9. **Apply the cut-off at SMU support**, then aggregate SMUs to reporting blocks. Do not apply a cut-off to a larger reporting block and call the result selectivity.
+10. **Document** the support ladder, discretisation, averaging rule and validation at both supports.
+
+### Variance and change of support
+
+Averaging is a change of support. The block variance is the average of the point covariances within the block:
+
+```
+Var(Z_SMU) = (1/n²) Σ_i Σ_j Cov(Z_i, Z_j)
+```
+
+It is smaller than the point variance, and the reduction increases with block size. Averaged realizations reproduce this reduction automatically; a block model built by kriging does not unless block covariances are used.
+
+### Fine-then-average versus direct block simulation
+
+Direct block simulation simulates at SMU support using block covariances and block conditional distributions. It is a valid alternative when only block-scale uncertainty is needed, but:
+
+- it does not reproduce point-scale data or short-scale variability;
+- it requires a change-of-support model and block variograms;
+- it cannot be checked against the point data in the same way;
+- it is not a substitute for fine simulation when selectivity and grade control matter.
+
+For recoverable reserves, simulate at fine support, validate there, then average each realization to the SMU. This preserves the point-scale structure and produces a correct SMU distribution.
+
+### Pitfalls
+
+- averaging normal scores or log-ratios instead of original units;
+- averaging nonlinear variables such as recovery or ratios; average the additive metal or mass, then derive the ratio;
+- an SMU that is not an integer multiple of the simulation grid;
+- a variogram inferred at one support and used at another;
+- partial blocks averaged without volume weighting;
+- validating only at simulation support and assuming the SMU model is correct;
+- applying the cut-off at the reporting block rather than the SMU.
+
 ## Sequential Gaussian simulation (SGS)
 
 ### Algorithm
 
 1. **Transform** the data to normal scores and model the variogram.
-2. **Define the grid** at the data scale. The grid spacing is not the SMU or block size; simulate finely enough that several nodes fall inside the smallest SMU of interest.
+2. **Define the grid** at the data scale and discretise the SMU. The grid spacing is not the SMU or block size; simulate finely enough that an integer number of nodes fills the smallest SMU of interest (for example 5 × 5 × 2).
 3. **Choose a random path** through all grid nodes.
 4. **At each node:**
    - find the nearby original data and previously simulated nodes;
@@ -71,7 +142,7 @@ Unconditional SGS uses the same sequential algorithm but has no original conditi
 - The Gaussian model has maximum entropy; it may not reproduce connectivity of extreme values or complex geological patterns.
 - Variogram reproduction depends on the search and screening assumptions.
 - Back-transformation is nonlinear and tail-sensitive.
-- Conditioning is at point support; block values require averaging or a change-of-support method.
+- Conditioning is at simulation support; block values require averaging or a change-of-support method; see **Support** above.
 
 ## Turning bands simulation (TBS)
 
@@ -222,24 +293,26 @@ Check:
 ## Workflow
 
 1. **Define the objective.** Local uncertainty, global uncertainty, risk, recoverable reserves, grade control study, or method testing.
-2. **Define domains and support.** Simulate within stationary domains at the data scale; define the SMU or block scale for reporting.
+2. **Define domains and the support ladder.** Record the data/composite support, simulation support, SMU support and reporting support. Simulate within stationary domains at the data scale; define the SMU and reporting block before the grid.
 3. **Transform** each variable to normal scores; validate the transform.
-4. **Model the variogram** (univariate) or the LMC (multivariate) in Gaussian space.
+4. **Model the variogram** (univariate) or the LMC (multivariate) in Gaussian space, at simulation support.
 5. **Choose the algorithm:** SGS for general conditional work; TBS for large unconditional grids or as the unconditional engine for conditioning; other methods when justified.
-6. **Set the grid, search, number of conditioning data and random path.**
+6. **Set the grid, search, number of conditioning data and random path.** Use an integer number of nodes per SMU.
 7. **Generate realizations**; use different seeds/paths.
 8. **Condition** (built into SGS; kriging residual method for TBS).
 9. **Back-transform** each realization with documented tails.
-10. **Validate** histogram, variogram, conditioning, cross-variograms, E-type and probability maps.
-11. **Post-process** for the objective: E-type, quantiles, probability maps, grade–tonnage, risk.
-12. **Document** everything.
+10. **Upscale** each realization to SMU support by volume- or mass-weighted averaging in original units.
+11. **Validate** at simulation support (histogram, variogram, conditioning, cross-variograms, E-type) and again at SMU support (block histogram, variance reduction, block kriging, grade–tonnage).
+12. **Post-process** for the objective: E-type, quantiles, probability maps, grade–tonnage, risk. Apply the cut-off at SMU support.
+13. **Document** everything, including both supports and the averaging rule.
 
 ## QC checklist
 
 - [ ] Domains and support are defined; simulation is not pooled across domains.
+- [ ] The support ladder is documented: data, simulation, SMU and reporting support.
 - [ ] The Gaussian transform is valid and the normal-score histogram is acceptable.
 - [ ] The variogram or LMC is fitted in Gaussian space and is positive definite.
-- [ ] The grid is fine enough for the smallest SMU or block of interest.
+- [ ] The grid is fine enough for the smallest SMU or block of interest, and an integer number of nodes fills the SMU.
 - [ ] SGS search and conditioning data are adequate; multiple-grid search considered.
 - [ ] TBS uses enough lines and checks for banding.
 - [ ] Conditional realizations honour the data at data locations.
@@ -248,6 +321,10 @@ Check:
 - [ ] Multiple realizations are generated and their statistics have converged.
 - [ ] E-type, quantiles and probability maps are validated against kriging and data.
 - [ ] Multivariate realizations reproduce correlations and cross-variograms.
+- [ ] Realizations are averaged to the SMU in original units, with documented weights.
+- [ ] Block histogram, variance reduction and block kriging comparison are checked.
+- [ ] Cut-off and grade–tonnage are applied at SMU support, not at the reporting block.
+- [ ] Nonlinear variables are derived after averaging, not averaged directly.
 - [ ] The number of realizations and ranking method are documented.
 - [ ] Results are compared with an alternative model or production where possible.
 
@@ -265,6 +342,12 @@ Revisit the simulation when:
 - realizations are treated as equally likely without checking the statistics;
 - only one realization is used for a risk conclusion;
 - the simulation grid is coarser than the SMU;
+- the variogram support and the simulation support differ;
+- the SMU is not an integer multiple of the simulation grid;
+- realizations are averaged in Gaussian or log-ratio units;
+- partial blocks are averaged without volume weighting;
+- validation stops at simulation support and the SMU model is assumed correct;
+- the cut-off is applied at the reporting block rather than the SMU;
 - results are not validated against kriging, data or production.
 
 ## Reporting
@@ -272,20 +355,22 @@ Revisit the simulation when:
 Record:
 
 - objective and domain;
-- variables and support;
+- variables and the support ladder (data, simulation, SMU, reporting);
+- SMU dimensions and node discretisation;
 - Gaussian transform and tail model;
 - variogram or LMC, including coefficient matrices and positive-definiteness checks;
 - algorithm (SGS, TBS, other), grid, search, conditioning data, random path;
 - number of realizations and seeds;
 - conditioning method for TBS;
 - back-transformation;
-- validation results (histogram, variogram, cross-variogram, data honouring, E-type);
+- upscaling method and averaging weights;
+- validation at simulation support and at SMU support;
 - post-processing and ranking;
 - software, date and author.
 
 ## Related skills
 
-Simulation depends on **Gaussian Transformation**, **Variography** and **Stationarity**. **Kriging** provides the conditioning estimator and the localizing variable. **Localization** converts probabilistic realizations into a single model, and **Uniform Conditioning** is an alternative recoverable-reserve method. Realizations must be checked before use; see **Simulation Validation**. MIK and MGK are the main non-simulation alternatives for local distributions. Linear decorrelation for multivariate simulation is covered by **PCA and MAF**. For complex nonlinear multivariate dependence, see **PPMT**. Simulation with a trend is covered by **Detrending**. Categorical simulation with truncated Gaussian methods is covered by **Truncated Gaussian Simulation**. SIS is covered by **Sequential Indicator Simulation**. Multivariate simulation with heterotopic data requires **Multivariate Data Imputation**. Simulation of compositions is covered by **Compositional Data**. The choice between deterministic and probabilistic workflows, and between classical and decorrelation-based multivariate simulation, is covered by **Resource Estimation Workflows**.
+Simulation depends on **Gaussian Transformation**, **Variography** and **Stationarity**. **Kriging** provides the conditioning estimator and the localizing variable. **Localization** converts probabilistic realizations into a single model, and **Uniform Conditioning** is an alternative recoverable-reserve method. Realizations must be checked before use, including at simulation and SMU support; see **Simulation Validation**. MIK and MGK are the main non-simulation alternatives for local distributions. Linear decorrelation for multivariate simulation is covered by **PCA and MAF**. For complex nonlinear multivariate dependence, see **PPMT**. Simulation with a trend is covered by **Detrending**. Categorical simulation with truncated Gaussian methods is covered by **Truncated Gaussian Simulation**. SIS is covered by **Sequential Indicator Simulation**. Multivariate simulation with heterotopic data requires **Multivariate Data Imputation**. Simulation of compositions is covered by **Compositional Data**. The choice between deterministic and probabilistic workflows, and between classical and decorrelation-based multivariate simulation, is covered by **Resource Estimation Workflows**.
 
 ## References
 

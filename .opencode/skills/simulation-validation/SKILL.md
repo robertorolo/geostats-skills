@@ -1,6 +1,6 @@
 ---
 name: Simulation Validation
-description: Check continuous-variable geostatistical realizations before use: data reproduction, visual artifacts, cross-validation in estimation and probabilistic mode, histogram and variogram reproduction, swath plots, ensemble mean versus kriging, reconciliation, and correction methods.
+description: Check continuous-variable geostatistical realizations before use: data reproduction, visual artifacts, cross-validation in estimation and probabilistic mode, histogram and variogram reproduction, swath plots, ensemble mean versus kriging, upscaling and block-support validation, reconciliation, and correction methods.
 ---
 
 # Simulation Validation
@@ -21,6 +21,7 @@ Knowing how the algorithm works does not remove the need to check the output. A 
 4. Swath plots in the principal directions show that gradational trends are reproduced.
 5. The average of many realizations matches a kriged model built with a reasonable, not artificially restricted, search.
 6. Resources from the realizations reconcile with production and the differences from legacy models are understood.
+7. The checks are repeated at SMU support after upscaling, and the cut-off is applied there.
 
 ## Data reproduction and visualization
 
@@ -110,6 +111,39 @@ Checks:
 
 Use a kriging search that is large enough to be conditionally unbiased, not artificially restricted. A difference may be explained by declustering; if not, reconsider the declustering or the simulation parameters.
 
+## Validation at the reporting support
+
+Every check above is made at simulation support. If the model is reported at SMU or block support, repeat the checks after upscaling. The two levels answer different questions, and one does not replace the other.
+
+| Check | Simulation support | SMU support |
+| --- | --- | --- |
+| Data honouring | Required | Not expected |
+| Histogram | Target at simulation support | Block histogram after averaging |
+| Variogram | Simulation-support model | Regularised block variogram |
+| E-type versus kriging | Point kriging | Block kriging with block covariance |
+| Variance | Point variance | Reduced block variance |
+| Swath plots | Point scale | Block scale |
+| Grade–tonnage | Not meaningful | Required |
+| Tonnes and metal | Check | Reconcile |
+
+### Upscaling checks
+
+- Average each realization in original units, volume- or mass-weighted.
+- Confirm that an integer number of simulation nodes fills each SMU.
+- Compare the block histogram with the expected change-of-support distribution, not the point histogram.
+- Check that block variance is lower than point variance, and that the reduction is consistent with the block size and variogram.
+- Compare the block E-type with block kriging using block covariances and a reasonable search.
+- Recompute grade–tonnage and confirm that tonnes and metal reconcile with the fine model.
+- Inspect partial blocks at topography, contacts and property boundaries.
+
+### Direct block simulation
+
+If the realizations were generated directly at block support, validate the block histogram, block variogram and block conditioning. Do not expect point data to be honoured, and do not use the result to claim point-scale selectivity.
+
+### Cut-off support
+
+Apply the cut-off at the SMU, then aggregate to the reporting block. Applying a cut-off to a larger block mixes selectivity scales and biases the grade–tonnage curve.
+
 ## Other checks
 
 - Compare with previous or legacy models and explain the differences.
@@ -189,10 +223,11 @@ Corrections must be documented, the corrected realizations must be checked again
 3. **Compare histograms and variograms** of many realizations with the input model and experimental data.
 4. **Produce swath plots** in the principal directions.
 5. **Compare the ensemble average with kriging**; compute the correlation and mean difference.
-6. **Reconcile** with production and compare with legacy models.
-7. **Investigate** any failure with unconditional, pure-nugget and unclipped diagnostic runs.
-8. **Correct only if necessary**, using a documented method; then re-run the checks.
-9. **Document** the checks, corrections and remaining uncertainty.
+6. **Upscale** the realizations to SMU support and repeat the checks at block support.
+7. **Reconcile** with production and compare with legacy models.
+8. **Investigate** any failure with unconditional, pure-nugget and unclipped diagnostic runs.
+9. **Correct only if necessary**, using a documented method; then re-run the checks.
+10. **Document** the checks, corrections and remaining uncertainty.
 
 ## QC checklist
 
@@ -205,6 +240,10 @@ Corrections must be documented, the corrected realizations must be checked again
 - [ ] Correlations to secondary variables or other simulated variables are reproduced.
 - [ ] Swath plots in three principal directions show no unexplained bias.
 - [ ] Ensemble mean matches kriging with correlation >0.97 and mean difference <1–1.5%.
+- [ ] Validation is performed at simulation support and, after upscaling, at SMU support.
+- [ ] Block histogram and variance reduction are consistent with change of support.
+- [ ] Block E-type matches block kriging with block covariance.
+- [ ] Cut-off and grade–tonnage are evaluated at SMU support.
 - [ ] Resources reconcile with production; legacy differences are explained.
 - [ ] Any correction is documented, justified and re-checked.
 - [ ] Uncertainty after correction is still meaningful.
@@ -219,6 +258,10 @@ Do not accept the realizations when:
 - histograms or variograms are materially wrong;
 - swath plots show persistent unexplained trends;
 - the ensemble mean differs from a reasonable kriging by more than about 1.5% without explanation;
+- validation stops at simulation support and the SMU model is never checked;
+- block variance equals point variance, suggesting no change of support;
+- the upscaled histogram matches the point histogram exactly;
+- the cut-off is applied at the reporting block rather than the SMU;
 - resources do not reconcile and the difference is unexplained;
 - corrections are being used to mask a data, domain or parameter error;
 - only one realization is inspected;
@@ -228,13 +271,14 @@ Do not accept the realizations when:
 
 Record:
 
-- domains, variables, support and grid;
+- domains, variables, support ladder and grid;
 - simulation method and parameters;
 - data reproduction statistics;
 - cross-validation results in estimation and probabilistic mode;
 - histogram and variogram reproduction;
 - swath plots and interpretation;
 - ensemble-average versus kriging comparison;
+- upscaling method, averaging weights and block-support validation;
 - reconciliation and legacy-model comparison;
 - any corrections applied, with justification and re-check results;
 - remaining uncertainty and limitations;
